@@ -1,0 +1,6 @@
+{
+  "name": "Google Universal Remote",
+  "description": "Dark liquid-glass universal TV & appliance remote with 4-color neon glow, Dynamic Island connectivity hub, touchpad, 3D air mouse, physical remote scanner, and ColorOS AI control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

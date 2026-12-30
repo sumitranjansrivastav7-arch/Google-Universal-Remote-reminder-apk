@@ -1,0 +1,172 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHex(value) {
+      return value is string && value.size() >= 4 && value.size() <= 9 && value.matches('^#[0-9a-fA-F]{3,8}$');
+    }
+
+    function isValidConnectionMode(mode) {
+      return mode in ['WIFI', 'WIFI_DIRECT', 'HOTSPOT', 'MANUAL_IP', 'BLUETOOTH_HID'];
+    }
+
+    function isValidDeviceCategory(category) {
+      return category in ['TV', 'AC', 'SET_TOP_BOX', 'SOUND_BAR', 'PROJECTOR', 'OTHER'];
+    }
+
+    function isValidSavedDevice(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.host is string && data.host.size() <= 120 &&
+        data.port is int && data.port >= 0 && data.port <= 65535 &&
+        isValidConnectionMode(data.connectionMode) &&
+        data.deviceType is string && data.deviceType.size() >= 1 && data.deviceType.size() <= 40 &&
+        (!('macAddress' in data) || (data.macAddress is string && data.macAddress.size() <= 32)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomButton(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+        data.brandKey is string && data.brandKey.size() >= 1 && data.brandKey.size() <= 40 &&
+        data.actionPayload is string && data.actionPayload.size() <= 200 &&
+        isValidHex(data.accentColorHex) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 500 &&
+        data.pinnedPrimary is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScannedRemote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isValidDeviceCategory(data.deviceCategory) &&
+        data.brand is string && data.brand.size() <= 60 &&
+        data.buttons is list && data.buttons.size() <= 60 &&
+        (data.buttons.size() == 0 || (data.buttons[0] is string && data.buttons[0].size() <= 160)) &&
+        data.irEnabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.themeName is string && data.themeName.size() >= 1 && data.themeName.size() <= 60 &&
+        isValidHex(data.color1Hex) &&
+        isValidHex(data.color2Hex) &&
+        isValidHex(data.color3Hex) &&
+        isValidHex(data.color4Hex) &&
+        data.glowIntensity is number && data.glowIntensity >= 0.2 && data.glowIntensity <= 2.0 &&
+        data.hapticsEnabled is bool &&
+        data.irEngineEnabled is bool &&
+        data.airMouseSensitivity is number && data.airMouseSensitivity >= 0.5 && data.airMouseSensitivity <= 3.0 &&
+        data.showExtraGlowAura is bool &&
+        data.compactHeaderMode is bool &&
+        isValidConnectionMode(data.preferredConnectionMode) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/savedDevices/{deviceId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(deviceId);
+      allow create: if isOwner(userId) && isValidId(deviceId) &&
+        incoming().keys().hasAll(['userId', 'name', 'host', 'port', 'connectionMode', 'deviceType', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'host', 'port', 'connectionMode', 'deviceType', 'macAddress', 'createdAt', 'updatedAt']) &&
+        isValidSavedDevice(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(deviceId) &&
+        isValidSavedDevice(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'host', 'port', 'connectionMode', 'deviceType', 'macAddress', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(deviceId);
+    }
+
+    match /users/{userId}/customButtons/{buttonId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(buttonId);
+      allow create: if isOwner(userId) && isValidId(buttonId) &&
+        incoming().keys().hasAll(['userId', 'label', 'brandKey', 'actionPayload', 'accentColorHex', 'sortOrder', 'pinnedPrimary', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'label', 'brandKey', 'actionPayload', 'accentColorHex', 'sortOrder', 'pinnedPrimary', 'createdAt', 'updatedAt']) &&
+        isValidCustomButton(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(buttonId) &&
+        isValidCustomButton(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label', 'brandKey', 'actionPayload', 'accentColorHex', 'sortOrder', 'pinnedPrimary', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(buttonId);
+    }
+
+    match /users/{userId}/scannedRemotes/{remoteId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(remoteId);
+      allow create: if isOwner(userId) && isValidId(remoteId) &&
+        incoming().keys().hasAll(['userId', 'name', 'deviceCategory', 'brand', 'buttons', 'irEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'deviceCategory', 'brand', 'buttons', 'irEnabled', 'createdAt', 'updatedAt']) &&
+        isValidScannedRemote(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(remoteId) &&
+        isValidScannedRemote(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'deviceCategory', 'brand', 'buttons', 'irEnabled', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(remoteId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(prefId);
+      allow create: if isOwner(userId) && isValidId(prefId) &&
+        incoming().keys().hasAll([
+          'userId', 'themeName', 'color1Hex', 'color2Hex', 'color3Hex', 'color4Hex',
+          'glowIntensity', 'hapticsEnabled', 'irEngineEnabled', 'airMouseSensitivity',
+          'showExtraGlowAura', 'compactHeaderMode', 'preferredConnectionMode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'themeName', 'color1Hex', 'color2Hex', 'color3Hex', 'color4Hex',
+          'glowIntensity', 'hapticsEnabled', 'irEngineEnabled', 'airMouseSensitivity',
+          'showExtraGlowAura', 'compactHeaderMode', 'preferredConnectionMode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidPreferences(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(prefId) &&
+        isValidPreferences(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'themeName', 'color1Hex', 'color2Hex', 'color3Hex', 'color4Hex',
+          'glowIntensity', 'hapticsEnabled', 'irEngineEnabled', 'airMouseSensitivity',
+          'showExtraGlowAura', 'compactHeaderMode', 'preferredConnectionMode',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(prefId);
+    }
+  }
+}

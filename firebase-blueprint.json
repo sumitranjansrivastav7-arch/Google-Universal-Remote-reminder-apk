@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "SavedDevice": {
+      "title": "SavedDevice",
+      "description": "A discovered or manually saved TV/appliance connection target owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Display name of the TV or device (1-80 chars)." },
+        "host": { "type": "string", "description": "IP address or hostname for network modes." },
+        "port": { "type": "integer", "description": "Network port (0-65535)." },
+        "connectionMode": {
+          "type": "string",
+          "enum": ["WIFI", "WIFI_DIRECT", "HOTSPOT", "MANUAL_IP", "BLUETOOTH_HID"]
+        },
+        "deviceType": { "type": "string", "description": "Device category label." },
+        "macAddress": { "type": "string", "description": "Optional Bluetooth or Wi-Fi MAC address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create/update." }
+      },
+      "required": ["userId", "name", "host", "port", "connectionMode", "deviceType", "createdAt", "updatedAt"]
+    },
+    "CustomButton": {
+      "title": "CustomButton",
+      "description": "A streaming app shortcut or custom remote drawer button.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "brandKey": { "type": "string" },
+        "actionPayload": { "type": "string" },
+        "accentColorHex": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "pinnedPrimary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "brandKey", "actionPayload", "accentColorHex", "sortOrder", "pinnedPrimary", "createdAt", "updatedAt"]
+    },
+    "ScannedRemote": {
+      "title": "ScannedRemote",
+      "description": "A physical remote scanned via camera and Gemini AI into an interactive digital remote.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "deviceCategory": {
+          "type": "string",
+          "enum": ["TV", "AC", "SET_TOP_BOX", "SOUND_BAR", "PROJECTOR", "OTHER"]
+        },
+        "brand": { "type": "string" },
+        "buttons": { "type": "array", "description": "Bounded list (max 60) of encoded remote buttons." },
+        "irEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "deviceCategory", "brand", "buttons", "irEnabled", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Dynamic ColorOS AI theme colors, glow intensity, haptics, IR engine, and air mouse settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "themeName": { "type": "string" },
+        "color1Hex": { "type": "string" },
+        "color2Hex": { "type": "string" },
+        "color3Hex": { "type": "string" },
+        "color4Hex": { "type": "string" },
+        "glowIntensity": { "type": "number" },
+        "hapticsEnabled": { "type": "boolean" },
+        "irEngineEnabled": { "type": "boolean" },
+        "airMouseSensitivity": { "type": "number" },
+        "showExtraGlowAura": { "type": "boolean" },
+        "compactHeaderMode": { "type": "boolean" },
+        "preferredConnectionMode": {
+          "type": "string",
+          "enum": ["WIFI", "WIFI_DIRECT", "HOTSPOT", "MANUAL_IP", "BLUETOOTH_HID"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "themeName",
+        "color1Hex",
+        "color2Hex",
+        "color3Hex",
+        "color4Hex",
+        "glowIntensity",
+        "hapticsEnabled",
+        "irEngineEnabled",
+        "airMouseSensitivity",
+        "showExtraGlowAura",
+        "compactHeaderMode",
+        "preferredConnectionMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/savedDevices/{deviceId}": {
+      "schema": { "$ref": "#/entities/SavedDevice" },
+      "description": "Per-user saved TVs and manual IP connections."
+    },
+    "/users/{userId}/customButtons/{buttonId}": {
+      "schema": { "$ref": "#/entities/CustomButton" },
+      "description": "Per-user streaming app shortcuts and custom remote drawer buttons."
+    },
+    "/users/{userId}/scannedRemotes/{remoteId}": {
+      "schema": { "$ref": "#/entities/ScannedRemote" },
+      "description": "Per-user physical remotes scanned into interactive digital layouts."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Per-user theme customization and remote engine preferences (doc id 'main')."
+    }
+  }
+}
